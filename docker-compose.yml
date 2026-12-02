@@ -1,0 +1,38 @@
+# Local development: PostgreSQL + API (http://localhost:8000/docs) + web (http://localhost:5173)
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: sawich
+      POSTGRES_PASSWORD: sawich
+      POSTGRES_DB: sawich
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sawich"]
+      interval: 5s
+      retries: 10
+
+  api:
+    build: ./sawich-api
+    environment:
+      ENVIRONMENT: development
+      DATABASE_URL: postgresql+psycopg://sawich:sawich@db:5432/sawich
+      SECRET_KEY: dev-only-change-me
+      CORS_ORIGINS: http://localhost:5173
+    depends_on:
+      db: { condition: service_healthy }
+    ports: ["8000:8000"]
+
+  web:
+    image: node:22-alpine
+    working_dir: /app
+    volumes: ["./sawich-web:/app"]
+    environment:
+      VITE_PROXY_TARGET: http://api:8000
+    command: sh -c "npm install && npm run dev -- --host 0.0.0.0"
+    ports: ["5173:5173"]
+    depends_on: [api]
+
+volumes:
+  pgdata:

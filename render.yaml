@@ -1,0 +1,41 @@
+# Render blueprint: managed PostgreSQL, API web service and static site.
+databases:
+  - name: sawich-db
+    plan: basic-256mb
+    databaseName: sawich
+    user: sawich
+
+services:
+  - type: web
+    name: sawich-api
+    runtime: docker
+    dockerfilePath: ./sawich-api/Dockerfile
+    dockerContext: ./sawich-api
+    healthCheckPath: /health
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: DATABASE_URL
+        fromDatabase: { name: sawich-db, property: connectionString }
+      - key: SECRET_KEY
+        generateValue: true
+      - key: CORS_ORIGINS
+        value: https://sawich-web.onrender.com   # set to your real front-end origin
+      - key: SEED_ADMIN_EMAIL
+        sync: false
+      - key: SEED_ADMIN_PASSWORD
+        sync: false
+
+  - type: web
+    name: sawich-web
+    runtime: static
+    rootDir: sawich-web
+    buildCommand: npm install && npm run build
+    staticPublishPath: dist
+    envVars:
+      - key: VITE_API_URL
+        value: https://sawich-api.onrender.com/api/v1   # your API URL
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
